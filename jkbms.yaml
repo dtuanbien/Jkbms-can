@@ -22,12 +22,9 @@ wifi:
 
 captive_portal:
 
-# Giao diện web nền tối tùy chỉnh dạng sơ đồ dòng chảy năng lượng
 web_server:
   port: 80
   version: 2
-  css_include: ""
-  js_include: ""
 
 ota:
   - platform: esphome
@@ -201,4 +198,3 @@ interval:
           canbus_id: can_bus
           can_id: 0x35E
           data: [0x50, 0x59, 0x4C, 0x4F, 0x4E, 0x20, 0x20, 0x20]
-
