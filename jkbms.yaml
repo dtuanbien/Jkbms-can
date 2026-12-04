@@ -30,7 +30,7 @@ ota:
   - platform: esphome
   - platform: web_server
 
-# --- LUỒNG 1: ĐỌC JK-BMS QUA CỔNG GPS (CHÂN 16 / 17) ---
+# --- LUỒNG 1: CẤU HÌNH 2 CỔNG UART (16/17 CHO BMS & 26/27 CHO SENERGY) ---
 uart:
   - id: uart_bms
     tx_pin: GPIO17
@@ -45,9 +45,13 @@ uart:
 external_components:
   - source: github://syssi/esphome-jk-bms@main
 
+jk_modbus:
+  - id: jk_modbus0
+    uart_id: uart_bms
+
 jk_bms:
-  - uart_id: uart_bms
-    id: bms0
+  - id: bms0
+    jk_modbus_id: jk_modbus0
     update_interval: 2s
 
 # --- LUỒNG 2: XUẤT CAN PYLONTECH SANG SENERGY (CHÂN 4 / 5) ---
@@ -115,7 +119,7 @@ number:
     restore_value: true
     unit_of_measurement: "A"
 
-# --- THÔNG SỐ HIỂN THỊ TRÊN SƠ ĐỒ ---
+# --- THÔNG SỐ HIỂN THỊ TRÊN WEB ---
 sensor:
   - platform: jk_bms
     jk_bms_id: bms0
