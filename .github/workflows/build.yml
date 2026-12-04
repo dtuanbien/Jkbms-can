@@ -1,4 +1,4 @@
-name: Build ESPHome Firmware
+name: Build Firmware Bin
 on: [push, workflow_dispatch]
 jobs:
   build:
@@ -8,12 +8,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Install ESPHome and Build
+      - name: Install PlatformIO and Compile
         run: |
-          pip install esphome
-          esphome compile jkbms.yaml
-          cp .esphome/build/*/.pioenvs/*/firmware.factory.bin ./firmware.factory.bin
+          pip install platformio
+          pio run
       - uses: actions/upload-artifact@v4
         with:
           name: firmware-bin
-          path: firmware.factory.bin
+          path: .pio/build/esp32dev/firmware.bin
