@@ -1,1 +1,204 @@
+substitutions:
+  name: jkbms-senergy
+
+esphome:
+  name: ${name}
+
+esp32:
+  board: esp32dev
+  framework:
+    type: arduino
+
+logger:
+  level: INFO
+  baud_rate: 0
+
+wifi:
+  ssid: "TUAN BIEN"
+  password: "76767676"
+  ap:
+    ssid: "JKBMS-Senergy-Web"
+    password: "12345678"
+
+captive_portal:
+
+# Giao diện web nền tối tùy chỉnh dạng sơ đồ dòng chảy năng lượng
+web_server:
+  port: 80
+  version: 2
+  css_include: ""
+  js_include: ""
+
+ota:
+  - platform: esphome
+  - platform: web_server
+
+# --- LUỒNG 1: ĐỌC JK-BMS QUA CỔNG GPS (CHÂN 16 / 17) ---
+uart:
+  - id: uart_bms
+    tx_pin: GPIO17
+    rx_pin: GPIO16
+    baud_rate: 115200
+
+  - id: uart_inv
+    tx_pin: GPIO27
+    rx_pin: GPIO26
+    baud_rate: 9600
+
+external_components:
+  - source: github://syssi/esphome-jk-bms@main
+
+jk_bms:
+  - uart_id: uart_bms
+    id: bms0
+    update_interval: 2s
+
+# --- LUỒNG 2: XUẤT CAN PYLONTECH SANG SENERGY (CHÂN 4 / 5) ---
+canbus:
+  - platform: esp32_can
+    id: can_bus
+    tx_pin: GPIO4
+    rx_pin: GPIO5
+    bit_rate: 500kbps
+
+# --- LUỒNG 3: MODBUS RS485 BIẾN TẦN SENERGY (CHÂN 26 / 27) ---
+modbus:
+  id: modbus_senergy
+  uart_id: uart_inv
+
+modbus_controller:
+  - id: senergy_inv
+    address: 0x01
+    modbus_id: modbus_senergy
+    update_interval: 5s
+
+# --- 4 Ô CÀI ĐẶT THÔNG SỐ PIN TRÊN WEB ---
+number:
+  - platform: template
+    name: "1. Dien ap sac day (V)"
+    id: charge_voltage
+    min_value: 26.0
+    max_value: 29.2
+    step: 0.1
+    initial_value: 28.4
+    optimistic: true
+    restore_value: true
+    unit_of_measurement: "V"
+
+  - platform: template
+    name: "2. Dien ap ngat xa (V)"
+    id: discharge_voltage
+    min_value: 22.0
+    max_value: 26.5
+    step: 0.1
+    initial_value: 25.0
+    optimistic: true
+    restore_value: true
+    unit_of_measurement: "V"
+
+  - platform: template
+    name: "3. Dong sac toi da (A)"
+    id: charge_current_limit
+    min_value: 10
+    max_value: 100
+    step: 1
+    initial_value: 70
+    optimistic: true
+    restore_value: true
+    unit_of_measurement: "A"
+
+  - platform: template
+    name: "4. Dong xa toi da (A)"
+    id: discharge_current_limit
+    min_value: 10
+    max_value: 100
+    step: 1
+    initial_value: 75
+    optimistic: true
+    restore_value: true
+    unit_of_measurement: "A"
+
+# --- THÔNG SỐ HIỂN THỊ TRÊN SƠ ĐỒ ---
+sensor:
+  - platform: jk_bms
+    jk_bms_id: bms0
+    total_voltage:
+      name: "Dien ap Pin (V)"
+      id: total_voltage
+    current:
+      name: "Dong sac/xa Pin (A)"
+      id: current
+    power:
+      name: "Cong suat Pin (W)"
+      id: bat_power
+    state_of_charge:
+      name: "Dung luong Pin (%)"
+      id: state_of_charge
+    delta_cell_voltage:
+      name: "Lech ap Cell (V)"
+      id: delta_cell
+    power_tube_temperature:
+      name: "Nhiet do MOS (C)"
+      id: mos_temp
+    temperature_sensor_1:
+      name: "Nhiet do Pin (C)"
+      id: temp_1
+
+# --- TỰ ĐỘNG GỬI CAN PYLONTECH MỖI 1 GIÂY ---
+interval:
+  - interval: 1s
+    then:
+      - canbus.send:
+          canbus_id: can_bus
+          can_id: 0x351
+          data: !lambda |-
+            uint16_t cv = (uint16_t)(id(charge_voltage).state * 10);
+            uint16_t ccl = (uint16_t)(id(charge_current_limit).state * 10);
+            uint16_t dcl = (uint16_t)(id(discharge_current_limit).state * 10);
+            uint16_t dv = (uint16_t)(id(discharge_voltage).state * 10);
+            return {
+              (uint8_t)(cv & 0xFF), (uint8_t)(cv >> 8),
+              (uint8_t)(ccl & 0xFF), (uint8_t)(ccl >> 8),
+              (uint8_t)(dcl & 0xFF), (uint8_t)(dcl >> 8),
+              (uint8_t)(dv & 0xFF), (uint8_t)(dv >> 8)
+            };
+
+      - canbus.send:
+          canbus_id: can_bus
+          can_id: 0x355
+          data: !lambda |-
+            uint16_t soc = isnan(id(state_of_charge).state) ? 50 : (uint16_t)(id(state_of_charge).state);
+            uint16_t soh = 100;
+            return {
+              (uint8_t)(soc & 0xFF), (uint8_t)(soc >> 8),
+              (uint8_t)(soh & 0xFF), (uint8_t)(soh >> 8)
+            };
+
+      - canbus.send:
+          canbus_id: can_bus
+          can_id: 0x356
+          data: !lambda |-
+            int16_t volt = isnan(id(total_voltage).state) ? 2600 : (int16_t)(id(total_voltage).state * 100);
+            int16_t curr = isnan(id(current).state) ? 0 : (int16_t)(id(current).state * 10);
+            int16_t temp = isnan(id(temp_1).state) ? 250 : (int16_t)(id(temp_1).state * 10);
+            return {
+              (uint8_t)(volt & 0xFF), (uint8_t)(volt >> 8),
+              (uint8_t)(curr & 0xFF), (uint8_t)(curr >> 8),
+              (uint8_t)(temp & 0xFF), (uint8_t)(temp >> 8)
+            };
+
+      - canbus.send:
+          canbus_id: can_bus
+          can_id: 0x359
+          data: [0x00, 0x00, 0x00, 0x00, 0x01, 0x50, 0x4E, 0x00]
+
+      - canbus.send:
+          canbus_id: can_bus
+          can_id: 0x35C
+          data: [0xC0, 0x00]
+
+      - canbus.send:
+          canbus_id: can_bus
+          can_id: 0x35E
+          data: [0x50, 0x59, 0x4C, 0x4F, 0x4E, 0x20, 0x20, 0x20]
 
