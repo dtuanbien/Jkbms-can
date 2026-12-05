@@ -22,7 +22,6 @@ wifi:
 
 captive_portal:
 
-# Giao diện Web có nút chuyển đổi Ngày/Đêm (Sun/Moon) và nạp OTA
 web_server:
   port: 80
   version: 2
@@ -75,7 +74,7 @@ modbus_controller:
     modbus_id: modbus_senergy
     update_interval: 5s
 
-# --- GỬI DỮ LIỆU QUA 4G LÊN BLYNK (ĐIỀN TOKEN CỦA BẠN VÀO DÒNG DƯỚI) ---
+# --- GỬI DỮ LIỆU QUA 4G LÊN BLYNK ---
 http_request:
   useragent: esphome/device
   timeout: 5s
@@ -126,7 +125,6 @@ number:
     restore_value: true
     unit_of_measurement: "A"
 
-  # Cài đặt nhiều khung giờ xả pin tự động (Giờ bắt đầu & Giờ kết thúc)
   - platform: template
     name: "5. Khung 1 - Gio bat dau xa (0-23h)"
     id: dis_start_1
@@ -213,7 +211,6 @@ sensor:
     cell_voltage_8:
       name: "Cell 8 (V)"
 
-  # --- THÔNG SỐ ĐỌC TỪ BIẾN TẦN SENERGY 4KW QUA RS485 (CHÂN 26/27) ---
   - platform: modbus_controller
     modbus_controller_id: senergy_inv
     name: "Inv - Dien ap Luoi (V)"
@@ -241,7 +238,6 @@ sensor:
     unit_of_measurement: "W"
     value_type: U_WORD
 
-# Đồng bộ giờ thực từ Internet để chạy lịch xả pin chính xác
 time:
   - platform: sntp
     id: sntp_time
@@ -305,12 +301,12 @@ interval:
           can_id: 0x35E
           data: [0x50, 0x59, 0x4C, 0x4F, 0x4E, 0x20, 0x20, 0x20]
 
-  # Gửi dữ liệu lên Blynk qua 4G mỗi 10 giây (Thay Token Blynk của bạn vào link dưới)
+  # Gửi dữ liệu lên Blynk qua 4G mỗi 10 giây
   - interval: 10s
     then:
       - http_request.get:
           url: !lambda |-
-            char buf[200];
+            char buf[220];
             snprintf(buf, sizeof(buf), "http://blynk.cloud",
                      id(total_voltage).state, id(current).state, id(state_of_charge).state);
             return std::string(buf);
