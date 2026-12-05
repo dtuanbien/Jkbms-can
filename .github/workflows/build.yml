@@ -15,4 +15,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: firmware-bin
-          path: .esphome/build/*/.pioenvs/*/firmware.bin
+          path: "**/.pioenvs/*/firmware.bin"
+          include-hidden-files: true
