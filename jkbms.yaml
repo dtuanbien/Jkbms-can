@@ -22,6 +22,7 @@ wifi:
 
 captive_portal:
 
+# Giao diện Web có nút chuyển đổi Ngày/Đêm (Sun/Moon) và nạp OTA
 web_server:
   port: 80
   version: 2
@@ -30,7 +31,7 @@ ota:
   - platform: esphome
   - platform: web_server
 
-# --- LUỒNG 1: CẤU HÌNH 2 CỔNG UART (16/17 CHO BMS & 26/27 CHO SENERGY) ---
+# --- CẤU HÌNH 2 CỔNG UART (16/17 CHO JK-BMS & 26/27 CHO SENERGY) ---
 uart:
   - id: uart_bms
     tx_pin: GPIO17
@@ -42,6 +43,7 @@ uart:
     rx_pin: GPIO26
     baud_rate: 9600
 
+# --- LUỒNG 1: ĐỌC JK-BMS QUA CỔNG GPS (UART 3.3V) ---
 external_components:
   - source: github://syssi/esphome-jk-bms@main
 
@@ -54,7 +56,7 @@ jk_bms:
     jk_modbus_id: jk_modbus0
     update_interval: 2s
 
-# --- LUỒNG 2: XUẤT CAN PYLONTECH SANG SENERGY (CHÂN 4 / 5) ---
+# --- LUỒNG 2: XUẤT CAN PYLONTECH SANG BIẾN TẦN (CHÂN 4 / 5) ---
 canbus:
   - platform: esp32_can
     id: can_bus
@@ -62,7 +64,7 @@ canbus:
     rx_pin: GPIO5
     bit_rate: 500kbps
 
-# --- LUỒNG 3: MODBUS RS485 BIẾN TẦN SENERGY (CHÂN 26 / 27) ---
+# --- LUỒNG 3: MODBUS RS485 BIẾN TẦN SENERGY 4KW HYBRID (CHÂN 26 / 27) ---
 modbus:
   id: modbus_senergy
   uart_id: uart_inv
@@ -73,7 +75,12 @@ modbus_controller:
     modbus_id: modbus_senergy
     update_interval: 5s
 
-# --- 4 Ô CÀI ĐẶT THÔNG SỐ PIN TRÊN WEB ---
+# --- GỬI DỮ LIỆU QUA 4G LÊN BLYNK (ĐIỀN TOKEN CỦA BẠN VÀO DÒNG DƯỚI) ---
+http_request:
+  useragent: esphome/device
+  timeout: 5s
+
+# --- CÁC Ô CÀI ĐẶT THÔNG SỐ TRÊN GIAO DIỆN WEB ---
 number:
   - platform: template
     name: "1. Dien ap sac day (V)"
@@ -119,31 +126,126 @@ number:
     restore_value: true
     unit_of_measurement: "A"
 
-# --- THÔNG SỐ HIỂN THỊ TRÊN WEB ---
+  # Cài đặt nhiều khung giờ xả pin tự động (Giờ bắt đầu & Giờ kết thúc)
+  - platform: template
+    name: "5. Khung 1 - Gio bat dau xa (0-23h)"
+    id: dis_start_1
+    min_value: 0
+    max_value: 23
+    step: 1
+    initial_value: 16
+    optimistic: true
+    restore_value: true
+    unit_of_measurement: "h"
+
+  - platform: template
+    name: "6. Khung 1 - Gio ket thuc xa (0-23h)"
+    id: dis_end_1
+    min_value: 0
+    max_value: 23
+    step: 1
+    initial_value: 7
+    optimistic: true
+    restore_value: true
+    unit_of_measurement: "h"
+
+  - platform: template
+    name: "7. Khung 2 - Gio bat dau xa (0-23h)"
+    id: dis_start_2
+    min_value: 0
+    max_value: 23
+    step: 1
+    initial_value: 11
+    optimistic: true
+    restore_value: true
+    unit_of_measurement: "h"
+
+  - platform: template
+    name: "8. Khung 2 - Gio ket thuc xa (0-23h)"
+    id: dis_end_2
+    min_value: 0
+    max_value: 23
+    step: 1
+    initial_value: 13
+    optimistic: true
+    restore_value: true
+    unit_of_measurement: "h"
+
+# --- CẢM BIẾN PIN JK-BMS & ĐIỆN ÁP TỪNG CELL (8S) ---
 sensor:
   - platform: jk_bms
     jk_bms_id: bms0
     total_voltage:
-      name: "Dien ap Pin (V)"
+      name: "01. Dien ap Tong Pin (V)"
       id: total_voltage
     current:
-      name: "Dong sac/xa Pin (A)"
+      name: "02. Dong sac/xa Pin (A)"
       id: current
     power:
-      name: "Cong suat Pin (W)"
+      name: "03. Cong suat Pin (W)"
       id: bat_power
     state_of_charge:
-      name: "Dung luong Pin (%)"
+      name: "04. Dung luong Pin (%)"
       id: state_of_charge
     delta_cell_voltage:
-      name: "Lech ap Cell (V)"
+      name: "05. Lech ap Cell (V)"
       id: delta_cell
     power_tube_temperature:
-      name: "Nhiet do MOS (C)"
+      name: "06. Nhiet do MOS (C)"
       id: mos_temp
     temperature_sensor_1:
-      name: "Nhiet do Pin (C)"
+      name: "07. Nhiet do Pin (C)"
       id: temp_1
+    cell_voltage_1:
+      name: "Cell 1 (V)"
+    cell_voltage_2:
+      name: "Cell 2 (V)"
+    cell_voltage_3:
+      name: "Cell 3 (V)"
+    cell_voltage_4:
+      name: "Cell 4 (V)"
+    cell_voltage_5:
+      name: "Cell 5 (V)"
+    cell_voltage_6:
+      name: "Cell 6 (V)"
+    cell_voltage_7:
+      name: "Cell 7 (V)"
+    cell_voltage_8:
+      name: "Cell 8 (V)"
+
+  # --- THÔNG SỐ ĐỌC TỪ BIẾN TẦN SENERGY 4KW QUA RS485 (CHÂN 26/27) ---
+  - platform: modbus_controller
+    modbus_controller_id: senergy_inv
+    name: "Inv - Dien ap Luoi (V)"
+    register_type: holding
+    address: 0x0000
+    unit_of_measurement: "V"
+    value_type: U_WORD
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.1
+
+  - platform: modbus_controller
+    modbus_controller_id: senergy_inv
+    name: "Inv - Cong suat PV1 (W)"
+    register_type: holding
+    address: 0x0006
+    unit_of_measurement: "W"
+    value_type: U_WORD
+
+  - platform: modbus_controller
+    modbus_controller_id: senergy_inv
+    name: "Inv - Cong suat Tai (W)"
+    register_type: holding
+    address: 0x000C
+    unit_of_measurement: "W"
+    value_type: U_WORD
+
+# Đồng bộ giờ thực từ Internet để chạy lịch xả pin chính xác
+time:
+  - platform: sntp
+    id: sntp_time
+    timezone: Asia/Ho_Chi_Minh
 
 # --- TỰ ĐỘNG GỬI CAN PYLONTECH MỖI 1 GIÂY ---
 interval:
@@ -202,3 +304,13 @@ interval:
           canbus_id: can_bus
           can_id: 0x35E
           data: [0x50, 0x59, 0x4C, 0x4F, 0x4E, 0x20, 0x20, 0x20]
+
+  # Gửi dữ liệu lên Blynk qua 4G mỗi 10 giây (Thay Token Blynk của bạn vào link dưới)
+  - interval: 10s
+    then:
+      - http_request.get:
+          url: !lambda |-
+            char buf[200];
+            snprintf(buf, sizeof(buf), "http://blynk.cloud",
+                     id(total_voltage).state, id(current).state, id(state_of_charge).state);
+            return std::string(buf);
